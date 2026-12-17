@@ -21,7 +21,7 @@
     .matrix-grid {
       display: grid;
       grid-template-columns: repeat(13, minmax(0, 1fr));
-      gap: 3px;
+      gap: 2px;
     }
 
     @media (min-width: 640px) {
@@ -36,7 +36,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      border-radius: 6px;
+      border-radius: 5px;
       font-weight: 700;
       user-select: none;
       cursor: pointer;
@@ -45,10 +45,16 @@
       overflow: hidden;
     }
 
+    @media (min-width: 640px) {
+      .hand-cell {
+        border-radius: 6px;
+      }
+    }
+
     .hand-cell:hover {
       transform: scale(1.08);
       z-index: 15;
-      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.25);
+      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.35);
     }
 
     .hand-cell.selected {
@@ -113,6 +119,25 @@
       transform: translate(-50%, -50%) scale(1.08);
       z-index: 12;
     }
+
+    /* BTN 좌석 위 딜러 칩 배지 */
+    .dealer-chip {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: #f8fafc;
+      color: #0f172a;
+      border: 2px solid #94a3b8;
+      font-size: 9px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
@@ -163,14 +188,14 @@
 
   <!-- 메인 콘텐츠 영역 -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 space-y-5">
-    <!-- 제작자 배너 (시인성 강화) -->
+    <!-- 제작자 배너 -->
     <section class="bg-gradient-to-r from-slate-900 via-slate-900 to-amber-950/35 border border-amber-400/30 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 shadow-md">
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 font-black text-base flex items-center justify-center shrink-0 shadow-sm">
           여름
         </div>
         <div>
-          <p class="text-xs font-bold text-amber-300 uppercase tracking-wide">Creator Edition</p>
+          <p class="text-xs font-bold text-amber-300 uppercase tracking-wide">Creator Edition · Range Engine v2</p>
           <p class="text-base sm:text-lg font-black text-white">
             제작자: <span class="text-amber-400 underline decoration-amber-400/70 decoration-2 underline-offset-4">여름소년</span>
           </p>
@@ -269,7 +294,7 @@
             <input
               id="handSearchInput"
               type="text"
-              placeholder="핸드 검색 (예: AKs, KQo, 77, a5s, q8s)"
+              placeholder="핸드 검색 (예: KTs, QTs, K10s, KQo, 77)"
               class="w-full pl-3.5 pr-20 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20 outline-none text-sm font-semibold text-white placeholder:text-slate-500"
             />
             <button
@@ -280,6 +305,9 @@
               초기화
             </button>
           </div>
+          <p id="searchHintText" class="hidden text-[11px] font-semibold text-amber-300 mt-1 px-1">
+            올바른 핸드 형식을 입력해 주세요 (예: AKs, KTs, QTs, KQo, 77).
+          </p>
         </div>
       </div>
 
@@ -320,8 +348,8 @@
     <!-- 메인 워크스페이스: 좌측 13x13 매트릭스 / 우측 원형 테이블 미니맵 & 핸드 상세 -->
     <section class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
       <!-- 13x13 매트릭스 카드 -->
-      <div class="xl:col-span-7 bg-slate-900 rounded-2xl p-3.5 sm:p-5 shadow-md border border-slate-800">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <div class="xl:col-span-7 bg-slate-900 rounded-2xl p-3 sm:p-5 shadow-md border border-slate-800 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 id="matrixTitle" class="text-lg sm:text-xl font-black text-white">13×13 프리플랍 매트릭스</h2>
             <p class="text-xs text-slate-400">
@@ -330,6 +358,9 @@
           </div>
           <div id="activePlayableSummary" class="px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-200 text-xs font-extrabold"></div>
         </div>
+
+        <!-- 액션별 비율 바 & 콤보 브레이크다운 -->
+        <div id="actionBreakdownContainer" class="space-y-1.5"></div>
 
         <!-- 13x13 그리드 -->
         <div id="matrixGrid" class="matrix-grid"></div>
@@ -346,7 +377,7 @@
                 좌석을 클릭해 포지션 또는 VS 매치업을 바로 전환할 수 있습니다.
               </p>
             </div>
-            <div class="flex items-center gap-2 text-[11px] font-bold">
+            <div class="flex items-center gap-2 text-[11px] font-bold shrink-0">
               <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white">나(Hero)</span>
               <span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">상대(Villain)</span>
             </div>
@@ -374,9 +405,12 @@
 
         <!-- 선택/검색 핸드 상세 & 전체 시나리오 비교 카드 -->
         <div class="bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-md border border-slate-800 space-y-4">
-          <div class="flex items-center justify-between">
-            <h2 class="text-base sm:text-lg font-black text-white">핸드 상세 & 시나리오 비교</h2>
-            <span id="selectedHandCombos" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-xs font-extrabold"></span>
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base sm:text-lg font-black text-white">핸드 상세 & 시나리오 비교</h2>
+              <p class="text-[11px] text-slate-400">각 포지션 항목을 클릭하면 해당 차트로 즉시 이동합니다.</p>
+            </div>
+            <span id="selectedHandCombos" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-xs font-extrabold shrink-0"></span>
           </div>
 
           <div id="handDetailContent" class="space-y-3"></div>
@@ -385,7 +419,9 @@
     </section>
   </main>
 
-  <!-- 푸터 -->
+  <!-- 푸터 (누락되어 있던 여는 태그 복구) -->
+  <footer class="bg-slate-900 border-t border-slate-800 mt-8">
+    <div class="max-w-7xl mx-auto px-4 py-6">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <p class="text-lg sm:text-xl font-black text-white">
@@ -396,7 +432,7 @@
           </p>
         </div>
         <div class="text-xs text-slate-400">
-          9-Max Full Ring · 100BB / 20BB
+          9-Max Full Ring · 100BB / 20BB · 총 1,326 콤보 기준
         </div>
       </div>
     </div>
@@ -408,9 +444,10 @@
     // =========================================================================
     const RANKS = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
     const RANK_VALUE = Object.fromEntries(RANKS.map((r, idx) => [r, 13 - idx]));
+    const TOTAL_COMBOS = 1326; // 52장 중 2장을 뽑는 전체 조합 수
 
-    // 원형 9-Max 좌석 배치 (시계방향: UTG -> UTG+1 -> LJ -> HJ -> CO -> BTN -> SB -> BB -> UTG+2)
-    // 각도(deg): 0도는 12시 방향, 시계방향으로 회전
+    // 원형 9-Max 좌석 배치 (시계방향: BTN -> SB -> BB -> UTG -> UTG+1 -> UTG+2 -> LJ -> HJ -> CO)
+    // angle(deg): 0도는 12시 방향, 시계방향으로 회전
     const NINE_MAX_SEATS = [
       { pos: 'UTG', angle: -115 },
       { pos: 'UTG+1', angle: -75 },
@@ -449,7 +486,7 @@
       BTN_vs_CO: { hero: 'BTN', villain: 'CO', short: 'BTN vs CO' }
     };
 
-    // 169개 표준 핸드 목록 (레인지 병합 및 퀴즈에서 공통 사용)
+    // 169개 표준 핸드 목록 (레인지 생성, 검증, 퀴즈에서 공통 사용)
     const ALL_169_HANDS = [];
     for (let r = 0; r < 13; r++) {
       for (let c = 0; c < 13; c++) {
@@ -459,20 +496,33 @@
       }
     }
 
+    // 검증 리포트 저장용 (초기화 시 토큰 파싱 실패나 액션 중복이 있으면 즉시 경고)
+    const validationIssues = [];
+
     // =========================================================================
     // 2. 핸드 표기법 확장 & 정규화 유틸리티
     // =========================================================================
+    /**
+     * 포커 핸드 표기법 토큰을 표준 169 핸드 배열로 확장합니다.
+     * 지원 형식:
+     *  - 포켓페어+: 77+ (77 ~ AA)
+     *  - 포켓페어 범위: JJ-22
+     *  - 수티드/오프수티드+: KTs+, QTs+, AQo+ (시작 핸드 포함!)
+     *  - 동일 하이카드 범위: A5s-A2s, KJs-K8s, AQo-ATo
+     *  - 단일 핸드: AKs, KQo, 77
+     */
     function expandToken(token) {
       const clean = token.trim().toUpperCase().replace(/\s+/g, '');
       if (!clean) return [];
 
-      // 포켓페어 범위: 예) 88+, JJ-22, 66-22
+      // 1) 포켓페어 플러스 표기: 예) 77+
       const pairPlusMatch = clean.match(/^([2-9TJQKA])\1\+$/);
       if (pairPlusMatch) {
         const startIdx = RANKS.indexOf(pairPlusMatch[1]);
         return RANKS.slice(0, startIdx + 1).map((r) => `${r}${r}`);
       }
 
+      // 2) 포켓페어 범위 표기: 예) JJ-22
       const pairRangeMatch = clean.match(/^([2-9TJQKA])\1-([2-9TJQKA])\2$/);
       if (pairRangeMatch) {
         const idxA = RANKS.indexOf(pairRangeMatch[1]);
@@ -482,8 +532,10 @@
         return RANKS.slice(lo, hi + 1).map((r) => `${r}${r}`);
       }
 
-      // 수티드/오프수티드 플러스 표기: 예) ATs+, A5o+, K9s+
-      const suitedOrOffPlusMatch = clean.match(/^([2-9TJQKA])([2-9TJQKA])([SO])\+(?!.*)$/);
+      // 3) 수티드/오프수티드 플러스 표기: 예) ATs+, KTs+, QTs+, AQo+
+      // [핵심 수정] 기존 i = loIdx - 1 루프는 시작 핸드(KTs, QTs, ATs, AQo 등)를 누락했음.
+      // i = loIdx 부터 시작해 시작 핸드까지 정확히 포함되도록 수정.
+      const suitedOrOffPlusMatch = clean.match(/^([2-9TJQKA])([2-9TJQKA])([SO])\+$/);
       if (suitedOrOffPlusMatch) {
         const r1 = suitedOrOffPlusMatch[1];
         const r2 = suitedOrOffPlusMatch[2];
@@ -491,17 +543,18 @@
         const v1 = RANK_VALUE[r1];
         const v2 = RANK_VALUE[r2];
         if (v1 === v2) return [`${r1}${r2}`];
+
         const [hiRank, loRank] = v1 > v2 ? [r1, r2] : [r2, r1];
         const hiIdx = RANKS.indexOf(hiRank);
         const loIdx = RANKS.indexOf(loRank);
         const result = [];
-        for (let i = loIdx - 1; i > hiIdx; i--) {
+        for (let i = loIdx; i > hiIdx; i--) {
           result.push(`${hiRank}${RANKS[i]}${suffix}`);
         }
         return result;
       }
 
-      // 수티드/오프수티드 범위 표기: 예) A5s-A2s, K9s-K5s, AJo-A8o
+      // 4) 동일 하이카드 범위 표기: 예) A5s-A2s, KJs-K8s, AJo-A8o
       const rangeMatch = clean.match(/^([2-9TJQKA])([2-9TJQKA])([SO])-([2-9TJQKA])([2-9TJQKA])([SO])$/);
       if (rangeMatch) {
         const a1 = rangeMatch[1];
@@ -528,7 +581,7 @@
         return list;
       }
 
-      // 단일 핸드 표기: 예) AKs, KQo, 77, A5s
+      // 5) 단일 핸드 표기: 예) AKs, KQo, 77
       const singleMatch = clean.match(/^([2-9TJQKA])([2-9TJQKA])([SO])?$/);
       if (singleMatch) {
         const r1 = singleMatch[1];
@@ -545,29 +598,37 @@
     }
 
     /**
-     * 토큰 배열을 받아 169개 핸드 액션 맵을 생성합니다.
+     * 토큰 배열을 받아 169개 핸드 액션 맵을 생성하고,
+     * 빈 토큰이나 서로 다른 액션 간 중복 지정 여부를 검증합니다.
      * 지원 액션: 'open' | 'threebet' | 'call' | 'limp' | 'fold'
      */
-    function buildRangeMap(spec = {}) {
+    function buildRangeMap(spec = {}, scenarioId = 'unknown') {
       const map = {};
-      for (let r = 0; r < 13; r++) {
-        for (let c = 0; c < 13; c++) {
-          const hand = r === c
-            ? `${RANKS[r]}${RANKS[c]}`
-            : r < c
-              ? `${RANKS[r]}${RANKS[c]}s`
-              : `${RANKS[c]}${RANKS[r]}o`;
-          map[hand] = 'fold';
-        }
+      for (const hand of ALL_169_HANDS) {
+        map[hand] = 'fold';
       }
+
+      const assignedBy = {};
 
       const applyList = (tokens = [], action) => {
         for (const tok of tokens) {
           const hands = expandToken(tok);
+          if (hands.length === 0) {
+            validationIssues.push(`[${scenarioId}] 파싱 실패 토큰: "${tok}" (${action})`);
+            continue;
+          }
           for (const h of hands) {
-            if (map[h] !== undefined) {
-              map[h] = action;
+            if (map[h] === undefined) {
+              validationIssues.push(`[${scenarioId}] 존재하지 않는 핸드: "${h}" (토큰: "${tok}")`);
+              continue;
             }
+            if (assignedBy[h] && assignedBy[h] !== action) {
+              validationIssues.push(
+                `[${scenarioId}] 핸드 중복 지정: ${h} (${assignedBy[h]} -> ${action}, 토큰: "${tok}")`
+              );
+            }
+            map[h] = action;
+            assignedBy[h] = action;
           }
         }
       };
@@ -581,18 +642,24 @@
     }
 
     /**
-     * 사용자 입력 문자열을 표준 169 핸드 코드(예: AKs, KQo, 77)로 정규화합니다.
+     * 사용자 검색 문자열을 표준 169 핸드 코드(예: AKs, KTs, KQo, 77)로 정규화합니다.
+     * 숫자 '10' 입력(예: k10s, Q10)도 'T'로 자동 변환합니다.
      */
     function normalizeHandQuery(raw) {
       if (!raw) return null;
-      const cleaned = raw.trim().toUpperCase().replace(/\s+/g, '');
+      const cleaned = raw
+        .trim()
+        .toUpperCase()
+        .replace(/\s+/g, '')
+        .replace(/10/g, 'T');
+
       if (!cleaned) return null;
 
       // 포켓페어 (예: 77, aa)
       const pairMatch = cleaned.match(/^([2-9TJQKA])\1$/);
       if (pairMatch) return `${pairMatch[1]}${pairMatch[1]}`;
 
-      // 수티드/오프수티드 명시 (예: aks, a5o, q8s)
+      // 수티드/오프수티드 명시 (예: aks, kts, q8o)
       const explicitMatch = cleaned.match(/^([2-9TJQKA])([2-9TJQKA])([SO])$/);
       if (explicitMatch) {
         const [, a, b, s] = explicitMatch;
@@ -601,7 +668,7 @@
         return `${hi}${lo}${s.toLowerCase()}`;
       }
 
-      // 접미사 생략 시 suited 우선, 없으면 offsuit 반환 (예: ak -> AKs)
+      // 접미사 생략 시 suited 우선 반환 (예: kt -> KTs)
       const plainMatch = cleaned.match(/^([2-9TJQKA])([2-9TJQKA])$/);
       if (plainMatch) {
         const [, a, b] = plainMatch;
@@ -623,293 +690,165 @@
       return hand.endsWith('s') ? 'Suited (4 콤보)' : 'Offsuit (12 콤보)';
     }
 
+    /**
+     * 특정 레인지 맵에서 액션별 콤보 수와 비율(%)을 계산합니다.
+     */
+    function calculateActionStats(rangeMap) {
+      const counts = { open: 0, threebet: 0, call: 0, limp: 0, fold: 0 };
+      for (const hand of ALL_169_HANDS) {
+        const combos = getHandCombos(hand);
+        const action = rangeMap[hand] || 'fold';
+        counts[action] = (counts[action] || 0) + combos;
+      }
+      const playable = counts.open + counts.threebet + counts.call + counts.limp;
+      return { counts, playable };
+    }
+
     // =========================================================================
-    // 3. 100BB / 40BB / 20BB 레인지 데이터 정의
+    // 3. 100BB / 20BB GTO 참고 레인지 데이터 (전체 재검토 및 정합성 정리)
+    //    - 모든 RFI 포지션은 UTG ⊂ UTG+1 ⊂ UTG+2 ⊂ LJ ⊂ HJ ⊂ CO ⊂ BTN 순으로 자연스럽게 확장
+    //    - 모든 VS 차트는 3-Bet / Call / Fold 사이에 불필요한 중복/구멍이 없도록 분리 설계
     // =========================================================================
     const RANGES_100BB = {
       rfi: {
         UTG: {
           label: 'UTG Open (100BB)',
           short: 'UTG',
-          guide: '• 100BB UTG 오픈은 가장 타이트한 레인지입니다.\n• 77+ 포켓페어, ATs+, KTs+, QJs, AQo+, KQo 중심으로 레이즈합니다.',
+          guide: '• 100BB UTG(약 11.9%): 9-Max에서 가장 타이트한 오픈 포지션입니다.\n• 66+, A9s+, A5s-A4s, KTs+, QTs+, JTs, T9s, AJo+, KQo 위주로 단단하게 오픈합니다.',
           data: buildRangeMap({
-            open: ['77+', 'ATs+', 'KTs+', 'QJs', 'AQo+', 'KQo']
-          })
+            open: ['66+', 'A9s+', 'A5s-A4s', 'KTs+', 'QTs+', 'JTs', 'T9s', 'AJo+', 'KQo']
+          }, '100BB_RFI_UTG')
         },
         'UTG+1': {
           label: 'UTG+1 Open (100BB)',
           short: 'UTG+1',
-          guide: '• 100BB UTG+1은 UTG보다 66, JTs, T9s, AJo 등 몇몇 핸드를 살짝 추가합니다.',
+          guide: '• 100BB UTG+1(약 13.6%): UTG에서 55, A8s, A3s, K9s, 98s를 추가해 조금 더 넓게 오픈합니다.',
           data: buildRangeMap({
-            open: ['66+', 'ATs+', 'KTs+', 'QJs', 'JTs', 'T9s', 'AJo+', 'KQo']
-          })
+            open: ['55+', 'A8s+', 'A5s-A3s', 'K9s+', 'QTs+', 'JTs', 'T9s', '98s', 'AJo+', 'KQo']
+          }, '100BB_RFI_UTG+1')
         },
         'UTG+2': {
           label: 'UTG+2 Open (100BB)',
           short: 'UTG+2',
-          guide: '• 100BB UTG+2는 55까지 확장되고, K9s와 98s 같은 수티드 핸드가 더해집니다.',
+          guide: '• 100BB UTG+2(약 16.7%): 44+, A2s+ 전체 수티드 에이스와 Q9s, J9s, 87s, ATo가 합류합니다.',
           data: buildRangeMap({
-            open: ['55+', 'A9s+', 'K9s+', 'QTs+', 'JTs', 'T9s', '98s', 'AJo+', 'KQo']
-          })
+            open: ['44+', 'A2s+', 'K9s+', 'Q9s+', 'J9s+', 'T9s', '98s', '87s', 'ATo+', 'KQo']
+          }, '100BB_RFI_UTG+2')
         },
         LJ: {
           label: 'LJ Open (100BB)',
           short: 'LJ',
-          guide: '• 100BB LJ(Lojack)부터 미들 오픈이 시작됩니다. 44+, A5s-A2s 블로커·휠 수티드를 섞어줍니다.',
+          guide: '• 100BB LJ(약 19.0%): 미들 포지션 시작점으로 6-Max UTG와 유사합니다. 33+, K8s+, T8s+, 76s, KJo를 추가합니다.',
           data: buildRangeMap({
-            open: ['44+', 'A5s+', 'K9s+', 'Q9s+', 'J9s+', 'T9s', '98s', '87s', 'ATo+', 'KJo+']
-          })
+            open: ['33+', 'A2s+', 'K8s+', 'Q9s+', 'J9s+', 'T8s+', '98s', '87s', '76s', 'ATo+', 'KJo+']
+          }, '100BB_RFI_LJ')
         },
         HJ: {
           label: 'HJ Open (100BB)',
           short: 'HJ',
-          guide: '• 100BB HJ(Hijack)에서는 33+와 수티드 커넥터, ATo/KJo/QJo 등 브로드웨이를 더 넓게 오픈합니다.',
+          guide: '• 100BB HJ(약 23.1%): 22+ 전 포켓페어, K6s+, Q8s+, J8s+, 97s+, 65s, KTo, QJo까지 넓힙니다.',
           data: buildRangeMap({
-            open: ['33+', 'A2s+', 'K8s+', 'Q9s+', 'J9s+', 'T8s+', '98s', '87s', '76s', 'ATo+', 'KJo+', 'QJo']
-          })
+            open: ['22+', 'A2s+', 'K6s+', 'Q8s+', 'J8s+', 'T8s+', '97s+', '87s', '76s', '65s', 'ATo+', 'KTo+', 'QJo']
+          }, '100BB_RFI_HJ')
         },
         CO: {
           label: 'CO Open (100BB)',
           short: 'CO',
-          guide: '• 100BB CO(Cutoff)는 22+ 전 포켓페어와 넓은 수티드·오프수티드로 공격적인 스틸을 시도합니다.',
+          guide: '• 100BB CO(약 30.9%): 버튼과 블라인드만 남아 스틸 가치가 크게 올라갑니다. K2s+, Q6s+, J7s+, T7s+, A8o+, K9o+, QTo+, JTo까지 오픈합니다.',
           data: buildRangeMap({
-            open: ['22+', 'A2s+', 'K5s+', 'Q8s+', 'J8s+', 'T8s+', '97s+', '87s', '76s', '65s', 'A9o+', 'KTo+', 'QJo', 'JTo']
-          })
+            open: ['22+', 'A2s+', 'K2s+', 'Q6s+', 'J7s+', 'T7s+', '97s+', '86s+', '75s+', '65s', '54s', 'A8o+', 'K9o+', 'QTo+', 'JTo']
+          }, '100BB_RFI_CO')
         },
         BTN: {
           label: 'BTN Open (100BB)',
           short: 'BTN',
-          guide: '• 100BB 버튼(BTN)은 포스트플랍 포지션 우위(IP)가 극대화되어 가장 넓은 오픈 레인지를 가집니다.',
+          guide: '• 100BB BTN(약 45.7%): 포스트플랍 포지션 우위(IP)가 극대화되어 A2o+, Q2s+, J4s+, 수티드 커넥터/원개퍼까지 폭넓게 오픈합니다.',
           data: buildRangeMap({
-            open: ['22+', 'A2s+', 'K2s+', 'Q5s+', 'J7s+', 'T7s+', '97s+', '86s+', '76s', '65s', '54s', 'A7o+', 'K9o+', 'QTo+', 'JTo', 'T9o']
-          })
+            open: ['22+', 'A2s+', 'K2s+', 'Q2s+', 'J4s+', 'T6s+', '96s+', '85s+', '75s+', '64s+', '53s+', '43s', 'A2o+', 'K7o+', 'Q9o+', 'J9o+', 'T9o', '98o']
+          }, '100BB_RFI_BTN')
         },
         SB: {
           label: 'SB Open / Limp (100BB)',
           short: 'SB',
-          guide: '• 100BB SB에서는 레이즈(빨강)와 림프(파랑)를 혼합합니다.\n• 강한 핸드·블로커·수티드 위주로 레이즈하고, 중간~약한 수티드/커넥터/오프수티드로 림프를 섞습니다.',
+          guide: '• 100BB SB(오픈 23.8% + 림프 20.4%): OOP 불리함을 줄이기 위해 강한 브로드웨이·포켓페어·블로커는 레이즈(빨강)하고, 중간/약한 수티드·스몰페어·오프수티드로 림프(파랑)를 섞습니다.',
           data: buildRangeMap({
-            open: ['55+', 'A8s+', 'A5s-A2s', 'K7s+', 'Q8s+', 'J8s+', 'T8s+', '98s', '87s', '76s', 'A8o+', 'KTo+', 'QJo', 'JTo'],
-            limp: ['44-22', 'A7s-A6s', 'K6s-K2s', 'Q7s-Q5s', 'J7s', 'T7s', '97s', '86s', '65s', '54s', 'A7o-A2o', 'K9o-K8o', 'QTo-Q9o', 'J9o', 'T9o', '98o']
-          })
+            open: ['55+', 'A8s+', 'A5s-A2s', 'K7s+', 'Q8s+', 'J8s+', 'T8s+', '98s', '87s', '76s', 'A8o+', 'KTo+', 'QTo+', 'JTo'],
+            limp: ['44-22', 'A7s-A6s', 'K6s-K2s', 'Q7s-Q4s', 'J7s-J6s', 'T7s-T6s', '97s-96s', '86s', '75s', '65s', '64s', '54s', '53s', '43s', 'A7o-A2o', 'K9o-K7o', 'Q9o', 'J9o', 'T9o', '98o']
+          }, '100BB_RFI_SB')
         }
       },
       vs: {
         BB_vs_UTG: {
           label: 'BB vs UTG Open (100BB)',
           short: 'BB vs UTG',
-          guide: '• 100BB BB vs UTG: UTG의 강한 레인지를 상대로 QQ+, AKs, AKo, A5s-A4s로 3-Bet(주황)하고, 포켓페어와 수티드 핸드·AQo/AJo/KQo로 콜(초록) 방어합니다.',
+          guide: '• 100BB BB vs UTG: 강한 UTG 오픈을 상대로 QQ+, AQs+, AKo, A5s-A4s만 타이트하게 3-Bet(주황)하고, 포켓페어와 수티드 브로드웨이·커넥터로 콜(초록) 방어합니다.',
           data: buildRangeMap({
-            threebet: ['QQ+', 'AKs', 'AKo', 'A5s-A4s'],
-            call: ['JJ-22', 'AQs-A2s', 'KQs-K9s', 'QJs-QTs', 'JTs', 'T9s', '98s', '87s', '76s', '65s', 'AQo-AJo', 'KQo']
-          })
+            threebet: ['QQ+', 'AQs+', 'AKo', 'A5s-A4s'],
+            call: ['JJ-22', 'AJs-A6s', 'A3s-A2s', 'KQs-K5s', 'QJs-Q8s', 'JTs-J9s', 'T9s-T8s', '98s-97s', '87s-86s', '76s', '65s', '54s', 'AQo-ATo', 'KQo']
+          }, '100BB_VS_BB_UTG')
         },
         BB_vs_LJ: {
           label: 'BB vs LJ Open (100BB)',
           short: 'BB vs LJ',
-          guide: '• 100BB BB vs LJ: LJ의 미들 포지션 오픈을 상대로 QQ+, AKs, AKo, A5s-A4s로 3-Bet(주황)하고 JJ-22, 수티드 핸드, AQo-AJo, KQo 위주로 콜(초록) 방어합니다.',
+          guide: '• 100BB BB vs LJ: LJ의 미들 오픈에 맞서 KQs를 3-Bet에 추가하고, K4s·KJo까지 콜 방어를 넓힙니다.',
           data: buildRangeMap({
-            threebet: ['QQ+', 'AKs', 'AKo', 'A5s-A4s'],
-            call: ['JJ-22', 'AQs-A2s', 'KQs-K8s', 'QJs-QTs', 'JTs-J9s', 'T9s', '98s', '87s', '76s', '65s', 'AQo-AJo', 'KQo']
-          })
+            threebet: ['QQ+', 'AQs+', 'AKo', 'A5s-A4s', 'KQs'],
+            call: ['JJ-22', 'AJs-A6s', 'A3s-A2s', 'KJs-K4s', 'QJs-Q8s', 'JTs-J9s', 'T9s-T8s', '98s-97s', '87s-86s', '76s', '65s', '54s', 'AQo-ATo', 'KQo-KJo']
+          }, '100BB_VS_BB_LJ')
         },
         BB_vs_HJ: {
           label: 'BB vs HJ Open (100BB)',
           short: 'BB vs HJ',
-          guide: '• 100BB BB vs HJ: HJ 레인지가 넓어져 JJ+, AQs+, AKo, A5s-A3s, KQs 등으로 3-Bet(주황)을 늘리고 포켓페어와 수티드·브로드웨이로 콜(초록)합니다.',
+          guide: '• 100BB BB vs HJ: JJ+, AQs+, AKo, A5s-A3s, KQs, K8s로 3-Bet(주황) 빈도를 높이고, 모든 Kxs 수티드와 Q7s+, J8s+, QJo까지 폭넓게 콜(초록)합니다.',
           data: buildRangeMap({
-            threebet: ['JJ+', 'AQs+', 'AKo', 'A5s-A3s', 'KQs'],
-            call: ['TT-22', 'AJs-A6s', 'A2s', 'KJs-K8s', 'QJs-Q9s', 'JTs-J9s', 'T9s-T8s', '98s', '87s', '76s', '65s', 'AQo-ATo', 'KQo-KJo']
-          })
+            threebet: ['JJ+', 'AQs+', 'AKo', 'A5s-A3s', 'KQs', 'K8s'],
+            call: ['TT-22', 'AJs-A6s', 'A2s', 'KJs-K9s', 'K7s-K2s', 'QJs-Q7s', 'JTs-J8s', 'T9s-T7s', '98s-97s', '87s-86s', '76s-75s', '65s', '54s', 'AQo-ATo', 'KQo-KJo', 'QJo']
+          }, '100BB_VS_BB_HJ')
         },
         BB_vs_CO: {
           label: 'BB vs CO Open (100BB)',
           short: 'BB vs CO',
-          guide: '• 100BB BB vs CO: CO의 스틸 오픈을 상대로 TT+, AJs+, AQo+, KQo, A5s-A2s, K9s-K7s 등으로 3-Bet(주황)하고 폭넓게 콜(초록)합니다.',
+          guide: '• 100BB BB vs CO: CO의 넓은 스틸을 상대로 TT+, AJs+, KQs, AQo+, KQo, A5s-A2s, K8s-K7s, Q8s로 공격적인 3-Bet(주황, 약 8.6%)을 구사합니다.',
           data: buildRangeMap({
-            threebet: ['TT+', 'AJs+', 'AQo+', 'KQo', 'A5s-A2s', 'K9s-K7s', 'Q9s'],
-            call: ['99-22', 'ATs-A6s', 'KQs-KTs', 'K6s-K2s', 'QJs-QTs', 'Q8s-Q6s', 'JTs-J8s', 'T9s-T8s', '98s-97s', '87s-86s', '76s', '65s', '54s', 'AJo-A9o', 'KJo-KTo', 'QJo']
-          })
+            threebet: ['TT+', 'AJs+', 'KQs', 'AQo+', 'KQo', 'A5s-A2s', 'K8s-K7s', 'Q8s'],
+            call: ['99-22', 'ATs-A6s', 'KJs-K9s', 'K6s-K2s', 'QJs-Q9s', 'Q7s-Q4s', 'JTs-J7s', 'T9s-T7s', '98s-96s', '87s-86s', '76s-75s', '65s-64s', '54s', '43s', 'AJo-A8o', 'KJo-KTo', 'QJo-QTo', 'JTo']
+          }, '100BB_VS_BB_CO')
         },
         BB_vs_BTN: {
           label: 'BB vs BTN Open (100BB)',
           short: 'BB vs BTN',
-          guide: '• 100BB BB vs BTN: 버튼의 넓은 오픈을 상대로 3-Bet(주황)과 콜(초록)을 넓게 가져갑니다.\n• Q9s는 콜로 버티기 좋고, Q8s 등 블로커+수티드 핸드는 3-Bet 블러프에 활용됩니다.',
+          guide: '• 100BB BB vs BTN: 버튼의 넓은 오픈(45%+)을 상대로 약 11.5%의 폴라라이즈드 3-Bet(주황)과 넓은 콜(초록)로 방어합니다.\n• 99+, AJs+, KQs, QJs, AJo+, KQo 밸류와 A5s-A2s, K7s-K5s, Q7s-Q6s, J7s, T7s 블러프를 섞습니다.',
           data: buildRangeMap({
-            threebet: ['TT+', 'AJs+', 'AQo+', 'KQo', 'A5s-A2s', 'K8s-K5s', 'Q8s-Q7s'],
-            call: ['99-22', 'ATs-A6s', 'KQs-K9s', 'K4s-K2s', 'QJs-Q9s', 'Q6s-Q2s', 'JTs-J6s', 'T9s-T6s', '98s-96s', '87s-86s', '76s-75s', '65s', '54s', 'AJo-A8o', 'KJo-K9o', 'QJo-QTo', 'JTo']
-          })
+            threebet: ['99+', 'AJs+', 'KQs', 'QJs', 'AJo+', 'KQo', 'A5s-A2s', 'K7s-K5s', 'Q7s-Q6s', 'J7s', 'T7s'],
+            call: ['88-22', 'ATs-A6s', 'KJs-K8s', 'K4s-K2s', 'QTs-Q8s', 'Q5s-Q2s', 'JTs-J8s', 'J6s-J4s', 'T9s-T8s', 'T6s-T4s', '98s-95s', '87s-84s', '76s-74s', '65s-63s', '54s-53s', '43s', 'ATo-A5o', 'KJo-K8o', 'QJo-Q9o', 'JTo-J9o', 'T9o', '98o']
+          }, '100BB_VS_BB_BTN')
         },
         BB_vs_SB: {
           label: 'BB vs SB Open (100BB)',
           short: 'BB vs SB',
-          guide: '• 100BB BB vs SB: SB 오픈 레이즈에 대해 포지션 우위(IP)를 살려 99+, ATs+, AQo+, KQo, A5s-A2s, K8s-K5s 등으로 강하게 3-Bet(주황)하고 넓게 콜(초록)합니다.',
+          guide: '• 100BB BB vs SB: 플랍 이후 포지션 우위(IP)가 있어 가장 적극적으로 대응합니다.\n• ATs+, KJs+, QJs, 99+, AJo+, KQo 및 낮은 수티드 블러프로 3-Bet(약 12.4%)하고 오프수티드까지 넓게 콜합니다.',
           data: buildRangeMap({
-            threebet: ['99+', 'ATs+', 'AQo+', 'KQo', 'A5s-A2s', 'K8s-K5s', 'Q8s-Q7s', 'J8s'],
-            call: ['88-22', 'A9s-A6s', 'KQs-K9s', 'K4s-K2s', 'QJs-Q9s', 'Q6s-Q3s', 'JTs-J7s', 'T9s-T6s', '98s-96s', '87s-85s', '76s-75s', '65s-64s', '54s', 'AJo-A7o', 'KJo-K8o', 'QJo-Q9o', 'JTo-J9o', 'T9o']
-          })
+            threebet: ['99+', 'ATs+', 'KJs+', 'QJs', 'AJo+', 'KQo', 'A5s-A2s', 'K7s-K5s', 'Q7s-Q6s', 'J7s', 'T7s', '96s'],
+            call: ['88-22', 'A9s-A6s', 'KTs-K8s', 'K4s-K2s', 'QTs-Q8s', 'Q5s-Q2s', 'JTs-J8s', 'J6s-J3s', 'T9s-T8s', 'T6s-T4s', '98s-97s', '95s', '87s-84s', '76s-74s', '65s-63s', '54s-53s', '43s', 'ATo-A2o', 'KJo-K7o', 'QJo-Q8o', 'JTo-J8o', 'T9o-T8o', '98o', '87o']
+          }, '100BB_VS_BB_SB')
         },
         SB_vs_BTN: {
           label: 'SB vs BTN Open (100BB)',
           short: 'SB vs BTN',
-          guide: '• 100BB SB vs BTN: 플랍 이후 OOP(아웃오브포지션) 불리함이 크므로 콜(초록)을 줄이고 3-Bet(주황) 비중을 높입니다.',
+          guide: '• 100BB SB vs BTN: 플랍 OOP 불리함과 BB 스퀴즈 위험 때문에 콜(초록)을 줄이고 3-Bet(주황, 약 11.2%) 중심으로 대응합니다.\n• 99+, ATs+, KTs+, QTs+, JTs, T9s, AJo+, KQo, A5s-A2s로 강하게 반격합니다.',
           data: buildRangeMap({
-            threebet: ['JJ+', 'AQs+', 'AKo', 'A5s-A4s', 'KQs'],
-            call: ['TT-55', 'AJs-ATs', 'KJs-KTs', 'QJs-QTs', 'JTs', 'T9s', '98s', '87s', '76s', 'AQo']
-          })
+            threebet: ['99+', 'ATs+', 'KTs+', 'QTs+', 'JTs', 'T9s', 'AJo+', 'KQo', 'A5s-A2s'],
+            call: ['88-55', 'A9s', 'K9s', 'Q9s', 'J9s', '98s', '87s', '76s']
+          }, '100BB_VS_SB_BTN')
         },
         BTN_vs_CO: {
           label: 'BTN vs CO Open (100BB)',
           short: 'BTN vs CO',
-          guide: '• 100BB BTN vs CO: 포지션 우위(IP)를 바탕으로 TT+, AQs+, AKo, A5s-A3s, KQs 등으로 3-Bet(주황)하고, 99-22, 수티드 핸드, AJo/KQo로 콜(초록)합니다.',
+          guide: '• 100BB BTN vs CO: 포지션 우위(IP)를 바탕으로 TT+, AJs+, KQs, AQo+, KQo 및 블로커(A5s-A2s, K9s, Q9s, T8s)로 3-Bet(주황)합니다.\n• 99-22, 수티드 브로드웨이/커넥터, AJo-ATo, KJo는 플레이어빌리티를 살려 콜(초록)합니다.',
           data: buildRangeMap({
-            threebet: ['TT+', 'AQs+', 'AKo', 'A5s-A3s', 'KQs'],
-            call: ['99-22', 'AJs-A6s', 'KJs-K9s', 'QJs-QTs', 'JTs-J9s', 'T9s', '98s', '87s', '76s', '65s', 'AQo-AJo', 'KQo']
-          })
-        }
-      }
-    };
-
-    const RANGES_40BB = {
-      rfi: {
-        UTG: {
-          label: 'UTG Open (40BB)',
-          short: 'UTG',
-          guide: '• 40BB 미들 스택 UTG 오픈: 77+, ATs+, KJs+, QJs, AQo+, KQo 위주로 단단하게 오픈합니다.',
-          data: buildRangeMap({
-            open: ['77+', 'ATs+', 'KJs+', 'QJs', 'AQo+', 'KQo']
-          })
-        },
-        'UTG+1': {
-          label: 'UTG+1 Open (40BB)',
-          short: 'UTG+1',
-          guide: '• 40BB UTG+1: 66+, A9s+, KTs+, QJs, JTs, AJo+, KQo 등으로 오픈합니다.',
-          data: buildRangeMap({
-            open: ['66+', 'A9s+', 'KTs+', 'QJs', 'JTs', 'AJo+', 'KQo']
-          })
-        },
-        'UTG+2': {
-          label: 'UTG+2 Open (40BB)',
-          short: 'UTG+2',
-          guide: '• 40BB UTG+2: 55+, A9s+, K9s+, QTs+, JTs, T9s, AJo+, KQo로 넓힙니다.',
-          data: buildRangeMap({
-            open: ['55+', 'A9s+', 'K9s+', 'QTs+', 'JTs', 'T9s', 'AJo+', 'KQo']
-          })
-        },
-        LJ: {
-          label: 'LJ Open (40BB)',
-          short: 'LJ',
-          guide: '• 40BB LJ: 55+, A8s+, A5s-A4s, K9s+, Q9s+, JTs, T9s, 98s, ATo+, KJo+로 오픈합니다.',
-          data: buildRangeMap({
-            open: ['55+', 'A8s+', 'A5s-A4s', 'K9s+', 'Q9s+', 'JTs', 'T9s', '98s', 'ATo+', 'KJo+']
-          })
-        },
-        HJ: {
-          label: 'HJ Open (40BB)',
-          short: 'HJ',
-          guide: '• 40BB HJ: 44+, A2s+, K8s+, Q9s+, J9s+, T8s+, 98s, 87s, ATo+, KJo+, QJo를 오픈합니다.',
-          data: buildRangeMap({
-            open: ['44+', 'A2s+', 'K8s+', 'Q9s+', 'J9s+', 'T8s+', '98s', '87s', 'ATo+', 'KJo+', 'QJo']
-          })
-        },
-        CO: {
-          label: 'CO Open (40BB)',
-          short: 'CO',
-          guide: '• 40BB CO: 22+, A2s+, K6s+, Q8s+, J8s+, T8s+, 97s+, 87s, 76s, A9o+, KTo+, QJo, JTo를 오픈합니다.',
-          data: buildRangeMap({
-            open: ['22+', 'A2s+', 'K6s+', 'Q8s+', 'J8s+', 'T8s+', '97s+', '87s', '76s', 'A9o+', 'KTo+', 'QJo', 'JTo']
-          })
-        },
-        BTN: {
-          label: 'BTN Open (40BB)',
-          short: 'BTN',
-          guide: '• 40BB BTN: 22+, A2s+, K2s+, Q6s+, J7s+, T7s+, 97s+, 86s+, 76s, 65s, A7o+, K9o+, QTo+, JTo, T9o를 오픈합니다.',
-          data: buildRangeMap({
-            open: ['22+', 'A2s+', 'K2s+', 'Q6s+', 'J7s+', 'T7s+', '97s+', '86s+', '76s', '65s', 'A7o+', 'K9o+', 'QTo+', 'JTo', 'T9o']
-          })
-        },
-        SB: {
-          label: 'SB Open / Limp (40BB)',
-          short: 'SB',
-          guide: '• 40BB SB: 강한 핸드·수티드·블로커로 레이즈하고, 일부 약한 수티드/페어/오프수티드로 림프를 섞습니다.',
-          data: buildRangeMap({
-            open: ['55+', 'A8s+', 'A5s-A2s', 'K7s+', 'Q8s+', 'J8s+', 'T8s+', '98s', '87s', 'A8o+', 'KTo+', 'QJo'],
-            limp: ['44-22', 'A7s-A6s', 'K6s-K4s', 'Q7s', 'J7s', 'T7s', '97s', '76s', 'A7o-A5o', 'K9o', 'QTo', 'JTo', 'T9o']
-          })
-        }
-      },
-      vs: {
-        BB_vs_UTG: {
-          label: 'BB vs UTG Open (40BB)',
-          short: 'BB vs UTG',
-          guide: '• 40BB BB vs UTG: JJ+, AQs+, AKo, A5s-A4s로 3-Bet(주황)하고 TT-22, 수티드 핸드, AQo-AJo, KQo로 콜(초록)합니다.',
-          data: buildRangeMap({
-            threebet: ['JJ+', 'AQs+', 'AKo', 'A5s-A4s'],
-            call: ['TT-22', 'AJs-A6s', 'A3s-A2s', 'KQs-K8s', 'QJs-Q9s', 'JTs-J9s', 'T9s-T8s', '98s-97s', '87s-86s', '76s', '65s', '54s', 'AQo-AJo', 'KQo']
-          })
-        },
-        BB_vs_LJ: {
-          label: 'BB vs LJ Open (40BB)',
-          short: 'BB vs LJ',
-          guide: '• 40BB BB vs LJ: JJ+, AQs+, AKo, A5s-A4s로 3-Bet(주황)하고 TT-22, 수티드 핸드, AQo-AJo, KQo로 콜(초록)합니다.',
-          data: buildRangeMap({
-            threebet: ['JJ+', 'AQs+', 'AKo', 'A5s-A4s'],
-            call: ['TT-22', 'AJs-A6s', 'A3s-A2s', 'KQs-K8s', 'QJs-Q9s', 'JTs-J9s', 'T9s-T8s', '98s', '87s', '76s', '65s', 'AQo-AJo', 'KQo']
-          })
-        },
-        BB_vs_HJ: {
-          label: 'BB vs HJ Open (40BB)',
-          short: 'BB vs HJ',
-          guide: '• 40BB BB vs HJ: TT+, AJs+, AQo+, A5s-A3s, KQs 등으로 3-Bet(주황)하고 포켓페어와 수티드·브로드웨이로 콜(초록)합니다.',
-          data: buildRangeMap({
-            threebet: ['TT+', 'AJs+', 'AQo+', 'A5s-A3s', 'KQs'],
-            call: ['99-22', 'ATs-A6s', 'A2s', 'KJs-K8s', 'QJs-Q9s', 'JTs-J9s', 'T9s-T8s', '98s-97s', '87s', '76s', '65s', '54s', 'AJo-ATo', 'KQo-KJo']
-          })
-        },
-        BB_vs_CO: {
-          label: 'BB vs CO Open (40BB)',
-          short: 'BB vs CO',
-          guide: '• 40BB BB vs CO: 99+, AJs+, AQo+, KQo, A5s-A2s, K9s-K6s 등으로 3-Bet(주황)하고 폭넓게 방어합니다.',
-          data: buildRangeMap({
-            threebet: ['99+', 'AJs+', 'AQo+', 'KQo', 'A5s-A2s', 'K9s-K6s', 'Q9s-Q8s'],
-            call: ['88-22', 'ATs-A6s', 'KQs-KTs', 'K5s-K2s', 'QJs-QTs', 'Q7s-Q5s', 'JTs-J8s', 'T9s-T7s', '98s-97s', '87s-86s', '76s-75s', '65s', '54s', 'AJo-A8o', 'KJo-K9o', 'QJo-QTo', 'JTo']
-          })
-        },
-        BB_vs_BTN: {
-          label: 'BB vs BTN Open (40BB)',
-          short: 'BB vs BTN',
-          guide: '• 40BB BB vs BTN: 99+, AJs+, AQo+, KQs, A5s-A2s, K8s-K5s, Q8s-Q7s 등으로 3-Bet(주황)하고 나머지는 넓게 콜/폴드합니다.',
-          data: buildRangeMap({
-            threebet: ['99+', 'AJs+', 'AQo+', 'KQs', 'A5s-A2s', 'K8s-K5s', 'Q8s-Q7s'],
-            call: ['88-22', 'ATs-A6s', 'KJs-K9s', 'K4s-K2s', 'QJs-Q9s', 'Q6s-Q2s', 'JTs-J4s', 'T9s-T5s', '98s-96s', '87s-85s', '76s-75s', '65s-64s', '54s', 'AJo-A2o', 'KJo-K7o', 'QJo-Q8o', 'JTo-J9o', 'T9o']
-          })
-        },
-        BB_vs_SB: {
-          label: 'BB vs SB Open (40BB)',
-          short: 'BB vs SB',
-          guide: '• 40BB BB vs SB: 88+, ATs+, AQo+, KQo, A5s-A2s, K8s-K5s, Q8s-Q7s 등으로 3-Bet(주황)하고 팟 오즈를 살려 넓게 콜(초록)합니다.',
-          data: buildRangeMap({
-            threebet: ['88+', 'ATs+', 'AQo+', 'KQo', 'A5s-A2s', 'K8s-K5s', 'Q8s-Q7s', 'J8s'],
-            call: ['77-22', 'A9s-A6s', 'KQs-K9s', 'K4s-K2s', 'QJs-Q9s', 'Q6s-Q2s', 'JTs-J6s', 'T9s-T5s', '98s-96s', '87s-85s', '76s-74s', '65s-64s', '54s', 'AJo-A6o', 'KJo-K7o', 'QJo-Q8o', 'JTo-J9o', 'T9o']
-          })
-        },
-        SB_vs_BTN: {
-          label: 'SB vs BTN Open (40BB)',
-          short: 'SB vs BTN',
-          guide: '• 40BB SB vs BTN: TT+, AJs+, AQo+, KQs, A5s-A4s 위주로 3-Bet(주황)하고 핵심 핸드로 콜(초록) 방어합니다.',
-          data: buildRangeMap({
-            threebet: ['TT+', 'AJs+', 'AQo+', 'KQs', 'A5s-A4s'],
-            call: ['99-66', 'ATs', 'KJs-KTs', 'QJs', 'JTs', 'T9s', '98s', '87s', 'AJo']
-          })
-        },
-        BTN_vs_CO: {
-          label: 'BTN vs CO Open (40BB)',
-          short: 'BTN vs CO',
-          guide: '• 40BB BTN vs CO: 99+, AJs+, AQo+, KQs, A5s-A3s로 3-Bet(주황)하고 포켓페어와 수티드·브로드웨이로 콜(초록)합니다.',
-          data: buildRangeMap({
-            threebet: ['99+', 'AJs+', 'AQo+', 'KQs', 'A5s-A3s'],
-            call: ['88-22', 'ATs-A6s', 'KJs-K9s', 'QJs-QTs', 'JTs-J9s', 'T9s-T8s', '98s', '87s', '76s', '65s', 'AJo-ATo', 'KQo-KJo']
-          })
+            threebet: ['TT+', 'AJs+', 'KQs', 'AQo+', 'KQo', 'A5s-A2s', 'K9s', 'Q9s', 'T8s'],
+            call: ['99-22', 'ATs-A6s', 'KJs-KTs', 'K8s', 'QJs-QTs', 'JTs-J9s', 'T9s', '98s', '87s', '76s', '65s', '54s', 'AJo-ATo', 'KJo']
+          }, '100BB_VS_BTN_CO')
         }
       }
     };
@@ -919,141 +858,141 @@
         UTG: {
           label: 'UTG Open (20BB)',
           short: 'UTG',
-          guide: '• 20BB 숏스택 UTG 오픈: 77+, ATs+, KJs+, QJs, AQo+, KQo 위주로 오픈 레이즈합니다.',
+          guide: '• 20BB 숏스택 UTG(약 11.9%): 임플라이드 오즈보다 하이카드와 에퀴티가 중요합니다.\n• 66+, A9s+, A5s-A4s, KTs+, QTs+, JTs, T9s, AJo+, KQo 위주로 오픈합니다.',
           data: buildRangeMap({
-            open: ['77+', 'ATs+', 'KJs+', 'QJs', 'AQo+', 'KQo']
-          })
+            open: ['66+', 'A9s+', 'A5s-A4s', 'KTs+', 'QTs+', 'JTs', 'T9s', 'AJo+', 'KQo']
+          }, '20BB_RFI_UTG')
         },
         'UTG+1': {
           label: 'UTG+1 Open (20BB)',
           short: 'UTG+1',
-          guide: '• 20BB UTG+1: 66+, A9s+, KTs+, QJs, JTs, AJo+, KQo로 오픈합니다.',
+          guide: '• 20BB UTG+1(약 14.5%): 55, A8s, A3s, K9s, 98s, ATo를 추가해 오픈합니다.',
           data: buildRangeMap({
-            open: ['66+', 'A9s+', 'KTs+', 'QJs', 'JTs', 'AJo+', 'KQo']
-          })
+            open: ['55+', 'A8s+', 'A5s-A3s', 'K9s+', 'QTs+', 'JTs', 'T9s', '98s', 'ATo+', 'KQo']
+          }, '20BB_RFI_UTG+1')
         },
         'UTG+2': {
           label: 'UTG+2 Open (20BB)',
           short: 'UTG+2',
-          guide: '• 20BB UTG+2: 66+, A9s+, K9s+, QTs+, JTs, ATo+, KQo로 오픈합니다.',
+          guide: '• 20BB UTG+2(약 16.9%): A2s+, Q9s, J9s, KJo까지 확장해 오픈합니다.',
           data: buildRangeMap({
-            open: ['66+', 'A9s+', 'K9s+', 'QTs+', 'JTs', 'ATo+', 'KQo']
-          })
+            open: ['55+', 'A2s+', 'K9s+', 'Q9s+', 'J9s+', 'T9s', '98s', 'ATo+', 'KJo+']
+          }, '20BB_RFI_UTG+2')
         },
         LJ: {
           label: 'LJ Open (20BB)',
           short: 'LJ',
-          guide: '• 20BB LJ: 55+, A8s+, K9s+, Q9s+, JTs, T9s, ATo+, KJo+로 오픈합니다.',
+          guide: '• 20BB LJ(약 19.5%): 44+, K8s+, T8s+, 87s, QJo까지 오픈합니다.',
           data: buildRangeMap({
-            open: ['55+', 'A8s+', 'K9s+', 'Q9s+', 'JTs', 'T9s', 'ATo+', 'KJo+']
-          })
+            open: ['44+', 'A2s+', 'K8s+', 'Q9s+', 'J9s+', 'T8s+', '98s', '87s', 'ATo+', 'KJo+', 'QJo']
+          }, '20BB_RFI_LJ')
         },
         HJ: {
           label: 'HJ Open (20BB)',
           short: 'HJ',
-          guide: '• 20BB HJ: 55+, A7s+, A5s-A4s, K9s+, Q9s+, J9s+, T9s, 98s, ATo+, KJo+, QJo를 오픈합니다.',
+          guide: '• 20BB HJ(약 24.0%): 33+, K7s+, Q8s+, J8s+, 97s+, 76s, A9o+, KTo+, JTo까지 오픈합니다.',
           data: buildRangeMap({
-            open: ['55+', 'A7s+', 'A5s-A4s', 'K9s+', 'Q9s+', 'J9s+', 'T9s', '98s', 'ATo+', 'KJo+', 'QJo']
-          })
+            open: ['33+', 'A2s+', 'K7s+', 'Q8s+', 'J8s+', 'T8s+', '97s+', '87s', '76s', 'A9o+', 'KTo+', 'QJo', 'JTo']
+          }, '20BB_RFI_HJ')
         },
         CO: {
           label: 'CO Open (20BB)',
           short: 'CO',
-          guide: '• 20BB CO: 33+, A2s+, K7s+, Q8s+, J8s+, T8s+, 98s, 87s, A9o+, KTo+, QJo, JTo로 넓게 오픈합니다.',
+          guide: '• 20BB CO(약 30.0%): 하이카드·블로커 비중을 높여 22+, A2s+, K4s+, Q7s+, A7o+, K9o+, QTo+까지 공격적으로 스틸합니다.',
           data: buildRangeMap({
-            open: ['33+', 'A2s+', 'K7s+', 'Q8s+', 'J8s+', 'T8s+', '98s', '87s', 'A9o+', 'KTo+', 'QJo', 'JTo']
-          })
+            open: ['22+', 'A2s+', 'K4s+', 'Q7s+', 'J8s+', 'T8s+', '97s+', '86s+', '76s', '65s', 'A7o+', 'K9o+', 'QTo+', 'JTo']
+          }, '20BB_RFI_CO')
         },
         BTN: {
           label: 'BTN Open (20BB)',
           short: 'BTN',
-          guide: '• 20BB BTN: 하이카드·블로커·수티드 중심으로 22+, A2s+, K2s+, Q6s+, J7s+, T7s+, 97s+, 86s+, A5o+, K8o+, QTo+, JTo를 오픈합니다.',
+          guide: '• 20BB BTN(약 42.1%): A2o+, K7o+, Q3s+ 등 20BB 리쇼브를 버틸 블로커와 수티드 핸드 위주로 넓게 오픈합니다.',
           data: buildRangeMap({
-            open: ['22+', 'A2s+', 'K2s+', 'Q6s+', 'J7s+', 'T7s+', '97s+', '86s+', 'A5o+', 'K8o+', 'QTo+', 'JTo']
-          })
+            open: ['22+', 'A2s+', 'K2s+', 'Q3s+', 'J6s+', 'T6s+', '96s+', '86s+', '75s+', '65s', '54s', 'A2o+', 'K7o+', 'Q9o+', 'J9o+', 'T9o']
+          }, '20BB_RFI_BTN')
         },
         SB: {
           label: 'SB Open / Limp (20BB)',
           short: 'SB',
-          guide: '• 20BB SB: 강한 핸드·블로커·수티드로 레이즈하고, 일부 수티드/스몰페어/오프수티드로 림프를 섞습니다.',
+          guide: '• 20BB SB: 숏스택 SB vs BB는 림프 전략이 매우 강력합니다.\n• 강한 페어·브로드웨이·블로커는 레이즈(빨강), 나머지 수티드·스몰페어·약한 오프수티드는 림프(파랑)로 혼합합니다.',
           data: buildRangeMap({
-            open: ['55+', 'A7s+', 'A5s-A2s', 'K7s+', 'Q8s+', 'J8s+', 'T8s+', '98s', 'A7o+', 'K9o+', 'QJo'],
-            limp: ['44-22', 'A6s', 'K6s-K4s', 'Q7s', 'J7s', 'T7s', '97s', '87s', 'A6o-A2o', 'K8o', 'QTo-Q9o', 'JTo', 'T9o']
-          })
+            open: ['55+', 'A8s+', 'A5s-A2s', 'K8s+', 'Q9s+', 'J9s+', 'T9s', 'A8o+', 'KTo+', 'QJo'],
+            limp: ['44-22', 'A7s-A6s', 'K7s-K2s', 'Q8s-Q4s', 'J8s-J6s', 'T8s-T6s', '98s-96s', '87s-86s', '76s-75s', '65s', '54s', 'A7o-A2o', 'K9o-K7o', 'QTo-Q9o', 'JTo-J9o', 'T9o', '98o']
+          }, '20BB_RFI_SB')
         }
       },
       vs: {
         BB_vs_UTG: {
           label: 'BB vs UTG Open (20BB)',
           short: 'BB vs UTG',
-          guide: '• 20BB BB vs UTG: 99+, AJs+, AQo+, KQs로 3-Bet 올인(주황)하고, 88-22 및 수티드 핸드 위주로 콜(초록) 방어합니다.',
+          guide: '• 20BB BB vs UTG: 99+, AJs+, KQs, AQo+는 3-Bet 올인(주황)하고, 88-22·수티드 핸드·AJo/ATo/KQo는 콜(초록)로 방어합니다.',
           data: buildRangeMap({
-            threebet: ['99+', 'AJs+', 'AQo+', 'KQs'],
+            threebet: ['99+', 'AJs+', 'KQs', 'AQo+'],
             call: ['88-22', 'ATs-A2s', 'KJs-K5s', 'QJs-Q8s', 'JTs-J8s', 'T9s-T8s', '98s-97s', '87s-86s', '76s', '65s', '54s', 'AJo-ATo', 'KQo']
-          })
+          }, '20BB_VS_BB_UTG')
         },
         BB_vs_LJ: {
           label: 'BB vs LJ Open (20BB)',
           short: 'BB vs LJ',
-          guide: '• 20BB BB vs LJ: 99+, AJs+, AQo+, KQs로 3-Bet 올인(주황)하고 포켓페어·수티드 핸드는 콜(초록)로 방어합니다.',
+          guide: '• 20BB BB vs LJ: 88+, ATs+, KQs, AQo+, A5s-A4s로 리쇼브(주황)하고, 포켓페어와 수티드·브로드웨이로 콜(초록)합니다.',
           data: buildRangeMap({
-            threebet: ['99+', 'AJs+', 'AQo+', 'KQs'],
-            call: ['88-22', 'ATs-A2s', 'KJs-K5s', 'QJs-Q8s', 'JTs-J8s', 'T9s-T8s', '98s-97s', '87s', '76s', '65s', 'AJo-ATo', 'KQo']
-          })
+            threebet: ['88+', 'ATs+', 'KQs', 'AQo+', 'A5s-A4s'],
+            call: ['77-22', 'A9s-A6s', 'A3s-A2s', 'KJs-K4s', 'QJs-Q8s', 'JTs-J8s', 'T9s-T8s', '98s-97s', '87s-86s', '76s', '65s', '54s', 'AJo-ATo', 'KQo-KJo']
+          }, '20BB_VS_BB_LJ')
         },
         BB_vs_HJ: {
           label: 'BB vs HJ Open (20BB)',
           short: 'BB vs HJ',
-          guide: '• 20BB BB vs HJ: 88+, ATs+, AQo+, KQs, A5s-A4s로 리쇼브(주황)하고 수티드와 페어로 콜(초록)합니다.',
+          guide: '• 20BB BB vs HJ: 88+, ATs+, KJs+, AQo+, A5s-A3s로 리쇼브(주황)하고, 나머지 수티드·KQo-KJo·QJo 등으로 콜(초록)합니다.',
           data: buildRangeMap({
-            threebet: ['88+', 'ATs+', 'AQo+', 'KQs', 'A5s-A4s'],
-            call: ['77-22', 'A9s-A6s', 'A3s-A2s', 'KJs-K5s', 'QJs-Q8s', 'JTs-J8s', 'T9s-T7s', '98s-97s', '87s-86s', '76s', '65s', '54s', 'AJo-ATo', 'KQo-KJo']
-          })
+            threebet: ['88+', 'ATs+', 'KJs+', 'AQo+', 'A5s-A3s'],
+            call: ['77-22', 'A9s-A6s', 'A2s', 'KTs-K4s', 'QJs-Q8s', 'JTs-J8s', 'T9s-T7s', '98s-97s', '87s-86s', '76s-75s', '65s', '54s', 'AJo-ATo', 'KQo-KJo', 'QJo']
+          }, '20BB_VS_BB_HJ')
         },
         BB_vs_CO: {
           label: 'BB vs CO Open (20BB)',
           short: 'BB vs CO',
-          guide: '• 20BB BB vs CO: 77+, A9s+, A5s-A2s, KJs+, QJs, ATo+, KQo 등으로 3-Bet 올인(주황)하고 나머지 수티드·브로드웨이는 콜(초록)합니다.',
+          guide: '• 20BB BB vs CO: 77+, A9s+, A5s-A2s, KJs+, QJs, ATo+, KQo로 리쇼브(주황)하고 나머지 수티드와 브로드웨이로 넓게 콜(초록)합니다.',
           data: buildRangeMap({
             threebet: ['77+', 'A9s+', 'A5s-A2s', 'KJs+', 'QJs', 'ATo+', 'KQo'],
-            call: ['66-22', 'A8s-A6s', 'KTs-K4s', 'QTs-Q7s', 'JTs-J7s', 'T9s-T6s', '98s-96s', '87s-85s', '76s-75s', '65s', '54s', 'A9o-A7o', 'KJo-K8o', 'QJo-Q9o', 'JTo']
-          })
+            call: ['66-22', 'A8s-A6s', 'KTs-K2s', 'QTs-Q6s', 'JTs-J7s', 'T9s-T6s', '98s-96s', '87s-85s', '76s-75s', '65s-64s', '54s', 'A9o-A7o', 'KJo-K8o', 'QJo-Q9o', 'JTo']
+          }, '20BB_VS_BB_CO')
         },
         BB_vs_BTN: {
           label: 'BB vs BTN Open (20BB)',
           short: 'BB vs BTN',
-          guide: '• 20BB BB vs BTN: 3-Bet 올인(Re-shove, 주황)이 매우 강력하게 작용합니다!\n• 66+, A8s+, A5s-A2s, KTs+, QJs, A9o+, KJo+, QJo 등을 과감하게 리쇼브하고, 나머지 수티드와 높은 오프수티드는 넓게 콜합니다.',
+          guide: '• 20BB BB vs BTN: 리쇼브(Re-shove, 주황)가 매우 강력하게 작동합니다!\n• 66+, A8s+, A5s-A2s, KTs+, QJs, A9o+, KJo+, QJo를 과감하게 올인하고 수티드·높은 오프수티드는 넓게 콜합니다.',
           data: buildRangeMap({
             threebet: ['66+', 'A8s+', 'A5s-A2s', 'KTs+', 'QJs', 'A9o+', 'KJo+', 'QJo'],
             call: ['55-22', 'A7s-A6s', 'K9s-K2s', 'QTs-Q2s', 'JTs-J2s', 'T9s-T4s', '98s-95s', '87s-84s', '76s-74s', '65s-63s', '54s-53s', '43s', 'A8o-A2o', 'KTo-K6o', 'QTo-Q7o', 'JTo-J7o', 'T9o-T7o', '98o-97o']
-          })
+          }, '20BB_VS_BB_BTN')
         },
         BB_vs_SB: {
           label: 'BB vs SB Open (20BB)',
           short: 'BB vs SB',
-          guide: '• 20BB BB vs SB: SB의 넓은 오픈에 맞서 66+, A7s+, A5s-A2s, K9s+, QTs+, JTs, A8o+, KJo+, QJo 등으로 공격적인 리쇼브(주황)와 넓고 단단한 콜(초록)을 섞습니다.',
+          guide: '• 20BB BB vs SB: SB 오픈에 맞서 66+, A7s+, A5s-A2s, K9s+, QTs+, JTs, A8o+, KJo+, QJo로 공격적 리쇼브(주황)와 넓은 콜(초록)을 섞습니다.',
           data: buildRangeMap({
             threebet: ['66+', 'A7s+', 'A5s-A2s', 'K9s+', 'QTs+', 'JTs', 'A8o+', 'KJo+', 'QJo'],
             call: ['55-22', 'A6s', 'K8s-K2s', 'Q9s-Q2s', 'J9s-J2s', 'T9s-T2s', '98s-94s', '87s-84s', '76s-74s', '65s-63s', '54s-53s', '43s', 'A7o-A2o', 'KTo-K5o', 'QTo-Q7o', 'JTo-J8o', 'T9o-T8o', '98o']
-          })
+          }, '20BB_VS_BB_SB')
         },
         SB_vs_BTN: {
           label: 'SB vs BTN Open (20BB)',
           short: 'SB vs BTN',
-          guide: '• 20BB SB vs BTN: 88+, ATs+, A5s-A4s, KQs, AJo+ 등으로 리쇼브(주황)하고 핵심 핸드로 콜(초록)합니다.',
+          guide: '• 20BB SB vs BTN: 77+, A9s+, A5s-A2s, KJs+, QJs, ATo+, KJo+로 리쇼브(주황)하고, 66-55 및 플레이 좋은 수티드로 제한적 콜(초록)을 섞습니다.',
           data: buildRangeMap({
-            threebet: ['88+', 'ATs+', 'A5s-A4s', 'KQs', 'AJo+'],
-            call: ['77-55', 'A9s-A8s', 'KJs-KTs', 'QJs-QTs', 'JTs', 'T9s', '98s', 'ATo', 'KQo']
-          })
+            threebet: ['77+', 'A9s+', 'A5s-A2s', 'KJs+', 'QJs', 'ATo+', 'KJo+'],
+            call: ['66-55', 'A8s-A6s', 'KTs-K9s', 'QTs', 'JTs', 'T9s', '98s', '87s']
+          }, '20BB_VS_SB_BTN')
         },
         BTN_vs_CO: {
           label: 'BTN vs CO Open (20BB)',
           short: 'BTN vs CO',
-          guide: '• 20BB BTN vs CO: 88+, ATs+, AQo+, KQs, A5s-A3s로 리쇼브(주황)하고 포켓페어·수티드·브로드웨이로 콜(초록)합니다.',
+          guide: '• 20BB BTN vs CO: 88+, ATs+, KQs, AQo+, KQo, A5s-A3s로 리쇼브(주황)하고, 포켓페어와 수티드 브로드웨이·커넥터는 포지션 우위(IP)를 살려 콜(초록)합니다.',
           data: buildRangeMap({
-            threebet: ['88+', 'ATs+', 'AQo+', 'KQs', 'A5s-A3s'],
-            call: ['77-22', 'A9s-A6s', 'KJs-K8s', 'QJs-Q9s', 'JTs-J9s', 'T9s-T8s', '98s', '87s', '76s', '65s', 'AJo-ATo', 'KQo-KJo']
-          })
+            threebet: ['88+', 'ATs+', 'KQs', 'AQo+', 'KQo', 'A5s-A3s'],
+            call: ['77-22', 'A9s-A6s', 'A2s', 'KJs-K8s', 'QJs-Q9s', 'JTs-J9s', 'T9s-T8s', '98s', '87s', '76s', '65s', 'AJo-ATo', 'KJo']
+          }, '20BB_VS_BTN_CO')
         }
       }
     };
@@ -1066,7 +1005,7 @@
       mode: 'rfi',          // 'rfi' | 'vs'
       rfiPos: 'UTG',
       vsKey: 'BB_vs_BTN',
-      selectedHand: 'AKs',
+      selectedHand: 'KTs',  // 수정 검증이 바로 보이도록 기본 선택 핸드를 KTs로 설정
       searchQuery: '',
       quizActive: false,
       quizHand: 'AKs',
@@ -1077,8 +1016,7 @@
     };
 
     function getRangesByStack(stack = state.stack) {
-      if (stack === '20bb') return RANGES_20BB;
-      return RANGES_100BB;
+      return stack === '20bb' ? RANGES_20BB : RANGES_100BB;
     }
 
     function getCurrentScenarioObj() {
@@ -1093,35 +1031,40 @@
         case 'open':
           return {
             label: 'Open Raise',
-            hex: '#e11d48',
+            barClass: 'bg-rose-600',
+            textClass: 'text-rose-300',
             cellClass: 'bg-rose-600 text-white',
             pillClass: 'bg-rose-100 text-rose-800 border-rose-200'
           };
         case 'threebet':
           return {
             label: '3-Bet / Re-shove',
-            hex: '#f59e0b',
+            barClass: 'bg-amber-500',
+            textClass: 'text-amber-300',
             cellClass: 'bg-amber-500 text-slate-950',
             pillClass: 'bg-amber-100 text-amber-900 border-amber-200'
           };
         case 'call':
           return {
             label: 'Call',
-            hex: '#059669',
+            barClass: 'bg-emerald-600',
+            textClass: 'text-emerald-300',
             cellClass: 'bg-emerald-600 text-white',
             pillClass: 'bg-emerald-100 text-emerald-800 border-emerald-200'
           };
         case 'limp':
           return {
             label: 'Limp',
-            hex: '#0284c7',
+            barClass: 'bg-sky-600',
+            textClass: 'text-sky-300',
             cellClass: 'bg-sky-600 text-white',
             pillClass: 'bg-sky-100 text-sky-800 border-sky-200'
           };
         default:
           return {
             label: 'Fold',
-            hex: '#1e293b',
+            barClass: 'bg-slate-700',
+            textClass: 'text-slate-400',
             cellClass: 'bg-slate-800 text-slate-400 border border-slate-700/70',
             pillClass: 'bg-slate-800/90 text-slate-300 border-slate-700'
           };
@@ -1157,8 +1100,6 @@
         vsButtons.classList.remove('hidden');
         vsButtons.classList.add('grid');
       }
-
-      const stackRanges = getRangesByStack();
 
       // RFI 버튼 렌더링
       rfiButtons.innerHTML = RFI_POSITIONS.map((pos) => {
@@ -1221,12 +1162,54 @@
       document.getElementById('matrixTitle').textContent = `${scenario.label} · 13×13 매트릭스`;
     }
 
+    /**
+     * 현재 시나리오의 액션별 콤보 수·비율 막대 그래프를 렌더링합니다.
+     */
+    function renderActionBreakdown(stats) {
+      const container = document.getElementById('actionBreakdownContainer');
+      const orderedActions = ['threebet', 'open', 'call', 'limp', 'fold'];
+
+      const barSegments = orderedActions
+        .filter((act) => stats.counts[act] > 0)
+        .map((act) => {
+          const pct = (stats.counts[act] / TOTAL_COMBOS) * 100;
+          const styleInfo = getActionBadgeStyle(act);
+          return `<div class="${styleInfo.barClass} h-full transition-all duration-300" style="width: ${pct.toFixed(2)}%" title="${styleInfo.label}: ${stats.counts[act]} 콤보 (${pct.toFixed(1)}%)"></div>`;
+        })
+        .join('');
+
+      const summaryChips = orderedActions
+        .filter((act) => stats.counts[act] > 0)
+        .map((act) => {
+          const pct = ((stats.counts[act] / TOTAL_COMBOS) * 100).toFixed(1);
+          const styleInfo = getActionBadgeStyle(act);
+          return `
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold ${styleInfo.textClass}">
+              <span class="w-2 h-2 rounded-full ${styleInfo.barClass}"></span>
+              <span>${styleInfo.label}: ${pct}% (${stats.counts[act]})</span>
+            </span>
+          `;
+        })
+        .join('');
+
+      container.innerHTML = `
+        <div class="w-full h-2.5 rounded-full overflow-hidden bg-slate-800 flex border border-slate-700/80">
+          ${barSegments}
+        </div>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          ${summaryChips}
+        </div>
+      `;
+    }
+
     function renderMatrix() {
       const scenario = getCurrentScenarioObj();
       const gridEl = document.getElementById('matrixGrid');
       const normalizedSearch = normalizeHandQuery(state.searchQuery);
 
-      let playableCombos = 0;
+      const stats = calculateActionStats(scenario.data);
+      renderActionBreakdown(stats);
+
       const cellsHtml = [];
 
       for (let r = 0; r < 13; r++) {
@@ -1238,10 +1221,6 @@
               : `${RANKS[c]}${RANKS[r]}o`;
 
           const action = scenario.data[hand] || 'fold';
-          if (action !== 'fold') {
-            playableCombos += getHandCombos(hand);
-          }
-
           const styleInfo = getActionBadgeStyle(action);
           const isSelected = state.selectedHand === hand;
           const isMatched = normalizedSearch === hand;
@@ -1255,8 +1234,9 @@
             <button
               type="button"
               data-hand="${hand}"
-              title="${hand} · ${styleInfo.label}"
-              class="hand-cell text-[10px] sm:text-xs ${styleInfo.cellClass}${extraClasses}"
+              aria-label="${hand} ${styleInfo.label}"
+              title="${hand} · ${styleInfo.label} (${getHandCombos(hand)} 콤보)"
+              class="hand-cell text-[9px] sm:text-xs tracking-tighter sm:tracking-normal ${styleInfo.cellClass}${extraClasses}"
             >
               ${hand}
             </button>
@@ -1266,9 +1246,9 @@
 
       gridEl.innerHTML = cellsHtml.join('');
 
-      const playablePct = ((playableCombos / 1326) * 100).toFixed(1);
+      const playablePct = ((stats.playable / TOTAL_COMBOS) * 100).toFixed(1);
       document.getElementById('activePlayableSummary').textContent =
-        `플레이 레인지: ${playableCombos} / 1,326 콤보 (${playablePct}%)`;
+        `플레이 레인지: ${stats.playable} / 1,326 콤보 (${playablePct}%)`;
 
       gridEl.querySelectorAll('[data-hand]').forEach((cell) => {
         cell.addEventListener('click', () => {
@@ -1284,7 +1264,7 @@
       const scenario = getCurrentScenarioObj();
 
       // 기존 좌석 노드 제거 (펠트 중앙 요소는 유지)
-      container.querySelectorAll('.seat-node, .dealer-chip').forEach((el) => el.remove());
+      container.querySelectorAll('.seat-node').forEach((el) => el.remove());
 
       let heroPos = null;
       let villainPos = null;
@@ -1297,8 +1277,7 @@
         villainPos = meta.villain;
       }
 
-      const stackLabel = state.stack.toUpperCase();
-      document.getElementById('tableCenterStack').textContent = stackLabel;
+      document.getElementById('tableCenterStack').textContent = state.stack.toUpperCase();
       document.getElementById('tableCenterTitle').textContent = scenario.short;
       document.getElementById('tableCenterSub').textContent =
         state.mode === 'rfi' ? `오픈 포지션: ${heroPos}` : `나: ${heroPos} vs 상대: ${villainPos}`;
@@ -1307,6 +1286,17 @@
       // 반지름(%) 계산: 테이블 중심(50%, 50%) 기준 바깥 원형 배치
       const radiusPercent = 40;
 
+      // VS 모드에서 클릭 시 매치업이 연결되는 좌석 매핑
+      const vsCandidateMap = {
+        UTG: 'BB_vs_UTG',
+        LJ: 'BB_vs_LJ',
+        HJ: 'BB_vs_HJ',
+        CO: state.vsKey === 'BTN_vs_CO' ? 'BTN_vs_CO' : 'BB_vs_CO',
+        BTN: state.vsKey === 'SB_vs_BTN' ? 'SB_vs_BTN' : 'BB_vs_BTN',
+        SB: 'BB_vs_SB',
+        BB: 'BB_vs_BTN'
+      };
+
       NINE_MAX_SEATS.forEach((seat) => {
         const rad = ((seat.angle - 90) * Math.PI) / 180;
         const x = 50 + radiusPercent * Math.cos(rad);
@@ -1314,8 +1304,11 @@
 
         const isHero = seat.pos === heroPos;
         const isVillain = seat.pos === villainPos;
+        const hasVsTarget = state.mode === 'rfi' || Boolean(vsCandidateMap[seat.pos]);
 
-        let nodeStyle = 'bg-slate-800 text-slate-200 border-2 border-slate-600 shadow hover:bg-slate-700';
+        let nodeStyle = hasVsTarget
+          ? 'bg-slate-800 text-slate-200 border-2 border-slate-600 shadow hover:bg-slate-700'
+          : 'bg-slate-900 text-slate-500 border-2 border-dashed border-slate-700 opacity-70';
         let roleTag = '';
 
         if (isHero) {
@@ -1331,8 +1324,11 @@
         btn.className = `seat-node ${nodeStyle}`;
         btn.style.left = `${x}%`;
         btn.style.top = `${y}%`;
-        btn.title = `${seat.pos} 좌석 클릭`;
+        btn.title = hasVsTarget
+          ? `${seat.pos} 좌석 클릭`
+          : `${seat.pos} (VS 프리셋 없음 · 클릭 시 RFI 오픈 차트로 전환)`;
         btn.innerHTML = `
+          ${seat.pos === 'BTN' ? '<span class="dealer-chip" aria-hidden="true">D</span>' : ''}
           <span class="text-[10px] sm:text-[11px] leading-none">${seat.pos}</span>
           ${roleTag ? `<span class="text-[9px] font-black mt-0.5 px-1.5 rounded-full bg-black/20">${roleTag}</span>` : ''}
         `;
@@ -1346,20 +1342,12 @@
               state.mode = 'vs';
               state.vsKey = 'BB_vs_BTN';
             }
-          } else {
-            // VS 모드에서 상대/후속 포지션 클릭 시 매치업 자동 연결
-            const candidateMap = {
-              UTG: 'BB_vs_UTG',
-              LJ: 'BB_vs_LJ',
-              HJ: 'BB_vs_HJ',
-              CO: state.vsKey === 'BTN_vs_CO' ? 'BTN_vs_CO' : 'BB_vs_CO',
-              BTN: state.vsKey === 'SB_vs_BTN' ? 'SB_vs_BTN' : 'BB_vs_BTN',
-              SB: 'BB_vs_SB',
-              BB: 'BB_vs_BTN'
-            };
-            if (candidateMap[seat.pos]) {
-              state.vsKey = candidateMap[seat.pos];
-            }
+          } else if (vsCandidateMap[seat.pos]) {
+            state.vsKey = vsCandidateMap[seat.pos];
+          } else if (RFI_POSITIONS.includes(seat.pos)) {
+            // UTG+1, UTG+2 클릭 시 해당 포지션의 RFI 오픈 차트로 자연스럽게 전환
+            state.mode = 'rfi';
+            state.rfiPos = seat.pos;
           }
           if (state.quizActive) generateQuizQuestion();
           renderAll();
@@ -1370,7 +1358,7 @@
     }
 
     function renderHandDetail() {
-      const hand = state.selectedHand || 'AKs';
+      const hand = state.selectedHand || 'KTs';
       const scenario = getCurrentScenarioObj();
       const action = scenario.data[hand] || 'fold';
       const badge = getActionBadgeStyle(action);
@@ -1385,25 +1373,48 @@
           ? (stackRanges.vs[keyOrPos].data[hand] || 'fold')
           : (stackRanges.rfi[keyOrPos].data[hand] || 'fold');
         const st = getActionBadgeStyle(act);
-        return `<span class="px-2 py-0.5 rounded border text-[11px] ${st.pillClass}">${st.label}</span>`;
+        return `<span class="px-2 py-0.5 rounded border text-[11px] whitespace-nowrap ${st.pillClass}">${st.label}</span>`;
       };
 
-      // 현재 스택 내 모든 RFI / VS 시나리오에서 이 핸드의 액션 비교
-      const rfiComparison = RFI_POSITIONS.map((pos) => `
-        <div class="flex items-center justify-between gap-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs font-bold">
-          <span class="text-slate-200">${pos}</span>
-          ${formatCompareAction(pos, false)}
-        </div>
-      `).join('');
+      // 클릭 시 해당 시나리오로 이동 가능한 비교 버튼 렌더링
+      const rfiComparison = RFI_POSITIONS.map((pos) => {
+        const isCurrent = state.mode === 'rfi' && state.rfiPos === pos;
+        return `
+          <button
+            type="button"
+            data-jump-rfi="${pos}"
+            class="w-full flex items-center justify-between gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition ${
+              isCurrent
+                ? 'bg-emerald-950/60 border-emerald-500/80 ring-1 ring-emerald-500/50'
+                : 'bg-slate-950 border-slate-800 hover:border-slate-600'
+            }"
+          >
+            <span class="text-slate-200">${pos}</span>
+            ${formatCompareAction(pos, false)}
+          </button>
+        `;
+      }).join('');
 
-      const vsComparison = VS_KEYS.map((key) => `
-        <div class="flex items-center justify-between gap-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs font-bold">
-          <span class="text-slate-200">${VS_SEAT_META[key].short}</span>
-          ${formatCompareAction(key, true)}
-        </div>
-      `).join('');
+      const vsComparison = VS_KEYS.map((key) => {
+        const isCurrent = state.mode === 'vs' && state.vsKey === key;
+        return `
+          <button
+            type="button"
+            data-jump-vs="${key}"
+            class="w-full flex items-center justify-between gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition ${
+              isCurrent
+                ? 'bg-indigo-950/60 border-indigo-500/80 ring-1 ring-indigo-500/50'
+                : 'bg-slate-950 border-slate-800 hover:border-slate-600'
+            }"
+          >
+            <span class="text-slate-200">${VS_SEAT_META[key].short}</span>
+            ${formatCompareAction(key, true)}
+          </button>
+        `;
+      }).join('');
 
-      document.getElementById('handDetailContent').innerHTML = `
+      const detailContainer = document.getElementById('handDetailContent');
+      detailContainer.innerHTML = `
         <div class="flex items-center justify-between p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
           <div>
             <div class="text-xs font-bold text-slate-400">${scenario.label}</div>
@@ -1432,6 +1443,25 @@
           </div>
         </div>
       `;
+
+      // 비교 항목 클릭 시 해당 시나리오로 즉시 전환
+      detailContainer.querySelectorAll('[data-jump-rfi]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.mode = 'rfi';
+          state.rfiPos = btn.dataset.jumpRfi;
+          if (state.quizActive) generateQuizQuestion();
+          renderAll();
+        });
+      });
+
+      detailContainer.querySelectorAll('[data-jump-vs]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.mode = 'vs';
+          state.vsKey = btn.dataset.jumpVs;
+          if (state.quizActive) generateQuizQuestion();
+          renderAll();
+        });
+      });
     }
 
     // =========================================================================
@@ -1504,7 +1534,7 @@
     }
 
     // =========================================================================
-    // 7. 전체 렌더링 및 이벤트 초기화
+    // 7. 전체 렌더링, 데이터 무결성 확인 및 이벤트 초기화
     // =========================================================================
     function renderAll() {
       renderStackAndModeButtons();
@@ -1513,8 +1543,20 @@
       renderHandDetail();
     }
 
+    function reportValidationSummary() {
+      if (validationIssues.length > 0) {
+        console.warn('프리플랍 레인지 검증 경고:', validationIssues);
+      } else {
+        console.info(
+          '프리플랍 레인지 검증 완료: 100BB/20BB 전체 시나리오 파싱 오류 및 중복 액션 없음.'
+        );
+      }
+    }
+
     function initApp() {
       try {
+        reportValidationSummary();
+
         // 스택 전환 버튼 이벤트
         document.querySelectorAll('.stack-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -1540,11 +1582,20 @@
         // 핸드 검색 입력 이벤트
         const searchInput = document.getElementById('handSearchInput');
         const clearSearchBtn = document.getElementById('clearSearchBtn');
+        const searchHintText = document.getElementById('searchHintText');
 
         searchInput.addEventListener('input', (e) => {
           state.searchQuery = e.target.value;
-          clearSearchBtn.classList.toggle('hidden', !state.searchQuery.trim());
+          const trimmed = state.searchQuery.trim();
+          clearSearchBtn.classList.toggle('hidden', !trimmed);
+
           const normalized = normalizeHandQuery(state.searchQuery);
+          if (trimmed && !normalized) {
+            searchHintText.classList.remove('hidden');
+          } else {
+            searchHintText.classList.add('hidden');
+          }
+
           if (normalized) {
             state.selectedHand = normalized;
           }
@@ -1556,6 +1607,7 @@
           state.searchQuery = '';
           searchInput.value = '';
           clearSearchBtn.classList.add('hidden');
+          searchHintText.classList.add('hidden');
           renderMatrix();
           renderHandDetail();
         });
